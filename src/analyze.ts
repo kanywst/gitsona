@@ -152,10 +152,7 @@ export function analyze(raw: RawData, now = new Date(raw.fetchedAt)): Profile {
     rhythm,
     upstream,
     landmarks: pickLandmarks(raw, live, domains, now),
-    recent: live
-      .filter((r) => !r.isPrivate && r.pushedAt && now.getTime() - Date.parse(r.pushedAt) < 30 * DAY)
-      .sort((a, b) => Date.parse(b.pushedAt!) - Date.parse(a.pushedAt!))
-      .slice(0, 4),
+    recent: recentWork(raw, live, now),
     totals: {
       stars: repos.reduce((s, r) => s + r.stars, 0),
       repos: repos.length,
@@ -572,6 +569,29 @@ export function buildSummary(
   const named = upstream.projects.slice(0, 2).map((p) => p.repo.split("/")[1]!);
   if (upstream.merged >= 3 && named.length) s += `, and lands fixes upstream in ${joinList(named)}`;
   return `${s}.`;
+}
+
+/**
+ * What the person has been working on: their own public repositories ranked by the commits they wrote in the
+ * last 30 days. A bot pushing a formula to a Homebrew tap moves pushedAt but writes no commit of theirs, so the
+ * last push alone would list packaging repos ahead of real work. Raw files from before recentCommits existed
+ * still rank on the last push.
+ */
+function recentWork(raw: RawData, live: Repo[], now: Date): Repo[] {
+  const pushed = (r: Repo) => (r.pushedAt ? Date.parse(r.pushedAt) : 0);
+  const shown = live.filter((r) => !r.isPrivate);
+  if (!raw.recentCommits) {
+    return shown
+      .filter((r) => r.pushedAt && now.getTime() - pushed(r) < 30 * DAY)
+      .sort((a, b) => pushed(b) - pushed(a))
+      .slice(0, 4);
+  }
+  const commits = new Map(raw.recentCommits.map((c) => [c.repo.toLowerCase(), c.commits]));
+  const own = (r: Repo) => commits.get(r.nameWithOwner.toLowerCase()) ?? 0;
+  return shown
+    .filter((r) => own(r) > 0)
+    .sort((a, b) => own(b) - own(a) || pushed(b) - pushed(a))
+    .slice(0, 4);
 }
 
 /**

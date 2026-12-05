@@ -132,5 +132,10 @@ export function fixture(): RawData {
       month: `2026-${String(i + 1).padStart(2, "0")}`,
       commits: 10 * (i + 1),
     })),
+    recentCommits: [
+      { repo: "ada/authz-engine", commits: 12 },
+      { repo: "ada/oidc-kit", commits: 5 },
+      { repo: "ada/cli-thing", commits: 2 },
+    ],
   };
 }
