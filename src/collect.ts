@@ -194,7 +194,7 @@ export async function collect(gh: GitHub, login: string, opts: CollectOptions): 
       collectPRs(gh, u.login),
       searchCount(gh, `author:${u.login} is:issue -user:${u.login}`),
       collectCommitTimes(gh, u.login),
-      collectRecentCommits(gh, u.login),
+      collectRecentCommits(gh, u.login, log),
     ]);
 
   return {
@@ -320,10 +320,15 @@ async function collectYears(gh: GitHub, login: string, contributionYears: number
 /**
  * Commits the user authored, per repository, over the last 30 days. A push alone does not count, so a
  * release bot updating a Homebrew tap or a Scoop bucket does not make that repository look like recent work.
+ * This only orders the Lately line, so a failure leaves it out and recent work ranks on the last push.
  */
-async function collectRecentCommits(gh: GitHub, login: string): Promise<{ repo: string; commits: number }[]> {
+async function collectRecentCommits(
+  gh: GitHub,
+  login: string,
+  log: (msg: string) => void,
+): Promise<{ repo: string; commits: number }[] | undefined> {
   const from = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const d = await gh.graphql<{
+  type Data = {
     user: {
       contributionsCollection: {
         commitContributionsByRepository: {
@@ -332,19 +337,27 @@ async function collectRecentCommits(gh: GitHub, login: string): Promise<{ repo: 
         }[];
       };
     };
-  }>(
-    `query($login: String!, $from: DateTime!) {
-      user(login: $login) {
-        contributionsCollection(from: $from) {
-          commitContributionsByRepository(maxRepositories: 100) {
-            repository { nameWithOwner }
-            contributions { totalCount }
+  };
+  let d: Data;
+  try {
+    d = await gh.graphql<Data>(
+      `query($login: String!, $from: DateTime!) {
+        user(login: $login) {
+          contributionsCollection(from: $from) {
+            commitContributionsByRepository(maxRepositories: 100) {
+              repository { nameWithOwner }
+              contributions { totalCount }
+            }
           }
         }
-      }
-    }`,
-    { login, from },
-  );
+      }`,
+      { login, from },
+    );
+  } catch (e) {
+    if (!(e instanceof GitHubError)) throw e;
+    log(`recent commits unavailable, ranking recent work on the last push: ${e.message}`);
+    return undefined;
+  }
   return d.user.contributionsCollection.commitContributionsByRepository.map((r) => ({
     repo: r.repository.nameWithOwner,
     commits: r.contributions.totalCount,
