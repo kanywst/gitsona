@@ -85,6 +85,11 @@ export interface RawData {
   commitTimes: CommitTime[];
   /** Public commits on default branches per calendar month, last 12 months (commit search). */
   monthlyCommits: { month: string; commits: number }[];
+  /**
+   * The user's own commits per repository over the last 30 days. Missing in raw files saved before 0.2.2,
+   * where recent work falls back to the last push.
+   */
+  recentCommits?: { repo: string; commits: number }[];
 }
 
 const REPO_FIELDS = `
@@ -182,13 +187,15 @@ export async function collect(gh: GitHub, login: string, opts: CollectOptions): 
 
   // Independent queries run together; the search API calls inside each stay sequential or pooled.
   log("repositories, contribution calendar, pull requests and commit times");
-  const [repos, years, { prs, authored, truncated }, externalIssues, { times, monthly }] = await Promise.all([
-    collectRepos(gh, u.login, opts.includePrivate),
-    collectYears(gh, u.login, u.contributionsCollection.contributionYears),
-    collectPRs(gh, u.login),
-    searchCount(gh, `author:${u.login} is:issue -user:${u.login}`),
-    collectCommitTimes(gh, u.login),
-  ]);
+  const [repos, years, { prs, authored, truncated }, externalIssues, { times, monthly }, recentCommits] =
+    await Promise.all([
+      collectRepos(gh, u.login, opts.includePrivate),
+      collectYears(gh, u.login, u.contributionsCollection.contributionYears),
+      collectPRs(gh, u.login),
+      searchCount(gh, `author:${u.login} is:issue -user:${u.login}`),
+      collectCommitTimes(gh, u.login),
+      collectRecentCommits(gh, u.login, log),
+    ]);
 
   return {
     fetchedAt: new Date().toISOString(),
@@ -217,6 +224,7 @@ export async function collect(gh: GitHub, login: string, opts: CollectOptions): 
     externalIssues,
     commitTimes: times,
     monthlyCommits: monthly,
+    recentCommits,
   };
 }
 
@@ -307,6 +315,53 @@ async function collectYears(gh: GitHub, login: string, contributionYears: number
     }
   }
   return out;
+}
+
+/**
+ * Commits the user authored, per repository, over the last 30 days. A push alone does not count, so a
+ * release bot updating a Homebrew tap or a Scoop bucket does not make that repository look like recent work.
+ * This only orders the Lately line, so a failure leaves it out and recent work ranks on the last push.
+ */
+async function collectRecentCommits(
+  gh: GitHub,
+  login: string,
+  log: (msg: string) => void,
+): Promise<{ repo: string; commits: number }[] | undefined> {
+  const from = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  type Data = {
+    user: {
+      contributionsCollection: {
+        commitContributionsByRepository: {
+          repository: { nameWithOwner: string };
+          contributions: { totalCount: number };
+        }[];
+      };
+    };
+  };
+  let d: Data;
+  try {
+    d = await gh.graphql<Data>(
+      `query($login: String!, $from: DateTime!) {
+        user(login: $login) {
+          contributionsCollection(from: $from) {
+            commitContributionsByRepository(maxRepositories: 100) {
+              repository { nameWithOwner }
+              contributions { totalCount }
+            }
+          }
+        }
+      }`,
+      { login, from },
+    );
+  } catch (e) {
+    if (!(e instanceof GitHubError)) throw e;
+    log(`recent commits unavailable, ranking recent work on the last push: ${e.message}`);
+    return undefined;
+  }
+  return d.user.contributionsCollection.commitContributionsByRepository.map((r) => ({
+    repo: r.repository.nameWithOwner,
+    commits: r.contributions.totalCount,
+  }));
 }
 
 async function searchCount(gh: GitHub, q: string): Promise<number> {

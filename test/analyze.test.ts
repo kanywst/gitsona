@@ -58,6 +58,30 @@ describe("analyze", () => {
   test("accent follows the top language", () => {
     expect(p.accent).toBe("#00ADD8");
   });
+
+  test("lists recent work by the person's own commits, not by the last push", () => {
+    const raw = fixture();
+    // A release bot pushed a formula today; the person wrote no commit there.
+    raw.repos.push({
+      ...raw.repos[2]!,
+      name: "homebrew-tap",
+      nameWithOwner: "ada/homebrew-tap",
+      pushedAt: raw.fetchedAt,
+    });
+    raw.recentCommits = [
+      { repo: "ada/cli-thing", commits: 9 },
+      { repo: "ada/authz-engine", commits: 4 },
+    ];
+    expect(analyze(raw).recent.map((r) => r.name)).toEqual(["cli-thing", "authz-engine"]);
+  });
+
+  test("falls back to the last push for raw data saved without recent commits", () => {
+    const raw = fixture();
+    delete raw.recentCommits;
+    raw.repos[1] = { ...raw.repos[1]!, pushedAt: "2026-11-10T00:00:00Z" };
+    raw.repos[2] = { ...raw.repos[2]!, pushedAt: "2026-09-01T00:00:00Z" };
+    expect(analyze(raw).recent.map((r) => r.name)).toEqual(["oidc-kit", "authz-engine"]);
+  });
 });
 
 describe("privacy", () => {
@@ -71,6 +95,7 @@ describe("privacy", () => {
       isPrivate: true,
       stars: 999,
     });
+    raw.recentCommits!.push({ repo: "ada/secret-plan", commits: 99 });
     const p = analyze(raw);
     const text = JSON.stringify({ l: p.landmarks, r: p.recent, h: p.headline, s: p.summary, u: p.upstream });
     expect(text).not.toContain("secret-plan");
