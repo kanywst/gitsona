@@ -328,7 +328,10 @@ export function strata(p: Profile, t: Theme): string {
 export function upstream(p: Profile, t: Theme, avatars: Map<string, string>): string {
   const rows = p.upstream.projects.slice(0, 8);
   const rowH = 54;
-  const H = 104 + rows.length * rowH + 56;
+  const recent = p.upstream.recentMerged.slice(0, 5);
+  const ly = 104 + rows.length * rowH;
+  const listY = ly + 92;
+  const H = recent.length ? listY + 38 + (recent.length - 1) * 34 + 30 : ly + 56;
   const doc = new Doc(W, H, t, `Where ${p.displayName} contributes upstream`);
   const u = p.upstream;
   const out: string[] = [];
@@ -391,14 +394,15 @@ export function upstream(p: Profile, t: Theme, avatars: Map<string, string>): st
       );
     out.push(starCount(doc, W - PAD, cy + 6, proj.stars, 16, t.muted, "end").svg);
   });
-  const ly = 104 + rows.length * rowH;
+  const legY = ly + 36;
   out.push(
     `<line x1="${PAD}" y1="${ly}" x2="${W - PAD}" y2="${ly}" stroke="${t.rule}" stroke-width="1"/>`,
-    `<rect x="${PAD}" y="${H - 29}" width="10" height="10" rx="2.5" fill="${t.accent}"/>`,
-    doc.text(PAD + 16, H - 20, "merged", { font: "regular", size: 14, fill: t.faint }),
-    `<rect x="${PAD + 82.75}" y="${H - 28.25}" width="8.5" height="8.5" rx="2" fill="none" stroke="${t.accent}" stroke-width="1.5"/>`,
-    doc.text(PAD + 98, H - 20, "open", { font: "regular", size: 14, fill: t.faint }),
-    doc.text(W - PAD, H - 20, "Stars are the project's, not the contributor's.", {
+    `<rect x="${PAD}" y="${legY - 9}" width="10" height="10" rx="2.5" fill="${t.accent}"/>`,
+    doc.text(PAD + 16, legY, "merged", { font: "regular", size: 14, fill: t.faint }),
+    `<rect x="${PAD + 82.75}" y="${legY - 8.25}" width="8.5" height="8.5" rx="2" fill="none" stroke="${t.accent}" stroke-width="1.5"/>`,
+    doc.text(PAD + 98, legY, "open", { font: "regular", size: 14, fill: t.faint }),
+    ...recentList(doc, t, recent, listY),
+    doc.text(W - PAD, legY, "Stars are the project's, not the contributor's.", {
       font: "regular",
       size: 14,
       fill: t.faint,
@@ -406,6 +410,34 @@ export function upstream(p: Profile, t: Theme, avatars: Map<string, string>): st
     }),
   );
   return doc.render(out.join(""));
+}
+
+/** The last merged pull requests, newest first: date, project, title. */
+function recentList(doc: Doc, t: Theme, prs: Profile["upstream"]["recentMerged"], y0: number): string[] {
+  if (!prs.length) return [];
+  const out = [doc.text(PAD, y0, "Recently merged", { font: "medium", size: 17, fill: t.muted })];
+  const dateW = Math.max(...prs.map((pr) => measure(shortDate(pr.mergedAt!), "regular", 16)));
+  const repoX = PAD + dateW + 24;
+  const repoW = Math.min(300, Math.max(...prs.map((pr) => measure(pr.repo, "regular", 16))));
+  const titleX = repoX + repoW + 24;
+  prs.forEach((pr, i) => {
+    const y = y0 + 38 + i * 34;
+    out.push(
+      doc.text(PAD, y, shortDate(pr.mergedAt!), { font: "regular", size: 16, fill: t.faint }),
+      doc.text(repoX, y, ellipsize(pr.repo, "regular", 16, repoW), { font: "regular", size: 16, fill: t.muted }),
+      doc.text(titleX, y, ellipsize(pr.title.replace(/\s+/g, " ").trim(), "regular", 17, W - PAD - titleX), {
+        font: "regular",
+        size: 17,
+        fill: t.ink,
+      }),
+    );
+  });
+  return out;
+}
+
+function shortDate(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 
 function sinceLabel(p: UpstreamProject): string {

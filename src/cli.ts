@@ -56,7 +56,7 @@ Content
       --accent <hex>     Accent colour (default: your top language's colour)
       --no-motion        Skip the contour draw-in animation
       --no-cursor        Leave out the blinking cursor on the last prompt
-      --bio              Repeat your GitHub bio under the hero (the sidebar already shows it)
+      --bio              Draw your GitHub bio in the hero (the sidebar already shows it)
       --private          Count private repositories in language and topic stats
                          (their names are never drawn)
 
@@ -185,7 +185,14 @@ async function main(argv: string[]): Promise<number> {
   const avatars = gh ? await fetchAvatars(gh, profile) : new Map<string, string>();
   const rendered = render(
     profile,
-    { sections, motion: !v["no-motion"], cursor: !v["no-cursor"], accent: v.accent, typeset },
+    {
+      sections,
+      motion: !v["no-motion"],
+      cursor: !v["no-cursor"],
+      accent: v.accent,
+      typeset,
+      bio: v.bio && !v["no-bio"] ? profile.bio : null,
+    },
     avatars,
   );
 

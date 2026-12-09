@@ -99,7 +99,11 @@ function only(line: string, set: string): string {
  * A terminal running `gitsona <login>`: the year as ASCII terrain in the logo slot, and the facts as
  * fetch-style rows that type themselves in.
  */
-export function hero(p: Profile, t: Theme, opts: { motion?: boolean; cursor?: boolean } = {}): string {
+export function hero(
+  p: Profile,
+  t: Theme,
+  opts: { motion?: boolean; cursor?: boolean; bio?: string | null } = {},
+): string {
   const motion = opts.motion !== false;
   const L = 44;
   const top = 44; // title bar
@@ -108,15 +112,20 @@ export function hero(p: Profile, t: Theme, opts: { motion?: boolean; cursor?: bo
   const fs = 22; // row size: large enough to survive a phone-width README
   const lh = 37;
   const joined = new Date(p.joined);
-  const facts: [string, string][] = [
-    ["Role", p.headline],
-    ...p.badges.map((b): [string, string] => [b.label, b.fact]),
-    ["Since", `${MONTHS[joined.getUTCMonth()]} ${joined.getUTCFullYear()}`],
-  ];
+  // [key, value, most lines]. Everything the profile says is drawn here; the README carries no text of its own.
+  const facts: [string, string, number][] = [["Role", p.headline, 2]];
+  const bio = opts.bio?.replace(/\s+/g, " ").trim();
+  if (bio) facts.push(["Bio", bio, 2]);
+  facts.push(...p.badges.map((b): [string, string, number] => [b.label, b.fact, 2]));
+  const lately = p.recent.slice(0, 3).map((r) => r.name);
+  if (lately.length) facts.push(["Lately", lately.join(" · "), 1]);
+  const last = p.upstream.recentMerged[0];
+  if (last) facts.push(["Merged", `${last.repo.split("/")[1]} · ${last.title}`, 1]);
+  facts.push(["Since", `${MONTHS[joined.getUTCMonth()]} ${joined.getUTCFullYear()}`, 1]);
   // Values line up one column after the longest key, as fetch tools do.
   const vx = rx + Math.max(...facts.map(([k]) => measure(`${k}:`, "mono", fs))) + measure("00", "mono", fs);
   const valueW = W - 44 - vx;
-  const rows = facts.map(([k, v]): [string, string[]] => [k, wrap(v, "mono", fs, valueW, 2)]);
+  const rows = facts.map(([k, v, n]): [string, string[]] => [k, wrap(v, "mono", fs, valueW, n)]);
   const head = nameLine(p.displayName, p.login, W - 44 - rx);
   const nameSize = head.size;
   const nameY = top + 52 + nameSize * 0.72;

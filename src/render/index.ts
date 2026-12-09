@@ -18,6 +18,8 @@ export interface RenderOptions {
   /** Faces to draw with; defaults to the pixel preset. */
   typeset?: Typeset;
   accent?: string;
+  /** GitHub bio, drawn as a row of the hero. */
+  bio?: string | null;
 }
 
 export interface Rendered {
@@ -55,7 +57,10 @@ export function render(p: Profile, opts: RenderOptions, avatars: Map<string, str
     for (const s of opts.sections) {
       switch (s) {
         case "hero":
-          files.set(`hero-${mode}.svg`, hero(p, t, { motion: opts.motion, cursor: opts.cursor !== false }));
+          files.set(
+            `hero-${mode}.svg`,
+            hero(p, t, { motion: opts.motion, cursor: opts.cursor !== false, bio: opts.bio }),
+          );
           break;
         case "traits":
           if (p.traits.length) files.set(`traits-${mode}.svg`, traits(p, t));

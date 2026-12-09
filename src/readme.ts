@@ -1,5 +1,4 @@
 import type { Profile } from "./analyze.ts";
-import { fmtDate } from "./render/hero.ts";
 import { type Section, slug } from "./render/index.ts";
 
 export const START = "<!-- gitsona:start -->";
@@ -14,21 +13,6 @@ function esc(s: string): string {
     .replace(/"/g, "&quot;")
     .replace(/\[/g, "&#91;")
     .replace(/\]/g, "&#93;");
-}
-
-/**
- * Text from GitHub (a bio, a PR title) set inline: whitespace collapses so a newline can't start a
- * heading or list, and Markdown punctuation is escaped so it can't end a link or start emphasis.
- */
-function mdText(s: string): string {
-  return (
-    s
-      .replace(/\s+/g, " ")
-      .trim()
-      .replace(/([\\[\]`*_<>])/g, "\\$1")
-      // A leading block marker would turn the line into a heading, list, quote or rule.
-      .replace(/^([#+\-=>|~]|\d+(?=[.)]))/, (m) => (/^\d/.test(m) ? `${m}\\` : `\\${m}`))
-  );
 }
 
 /** Only github.com links go into the README; anything else would be a link we didn't mean to write. */
@@ -50,49 +34,23 @@ export interface ReadmeOptions {
   sections: Section[];
   /** Assets directory relative to the README, without a trailing slash. */
   dir: string;
-  /** Text to repeat under the hero; left out by default because the sidebar shows the bio. */
+  /** The bio the hero draws (--bio), repeated in its alt text. */
   bio?: string | null;
 }
 
-/** The generated block, markers included. */
+/**
+ * The generated block, markers included. Only pictures: every word the profile says is drawn in the
+ * images, and the alt text carries it for screen readers.
+ */
 export function readmeBlock(p: Profile, opts: ReadmeOptions): string {
   const { dir, sections } = opts;
   const out: string[] = [START, ""];
   const has = (s: Section) => sections.includes(s);
 
-  if (has("hero")) {
-    const badges = p.badges.map((b) => `${b.label}: ${b.fact}`).join(". ");
-    out.push(picture(dir, "hero", `${p.displayName} (@${p.login}). ${p.headline}. ${p.summary} ${badges}.`), "");
-  }
-
-  // GitHub's sidebar already shows the bio, website and X handle, so only what it can't show goes here.
-  const bio = opts.bio ?? null;
-  if (bio) out.push(mdText(bio), "");
-  // The card shows the facts; the sentence that ties them together reads better as text, on a phone too.
-  if (has("hero")) out.push(mdText(p.summary), "");
-  const lines: string[] = [];
-  if (p.recent.length) {
-    const links = p.recent
-      .filter((r) => ghUrl(r.url))
-      .slice(0, 3)
-      .map((r) => `[${mdText(r.name)}](${r.url})`);
-    if (links.length) lines.push(`**Lately** ${links.join(" · ")}`);
-  }
-  const last = p.upstream.recentMerged[0];
-  if (last && !has("upstream") && ghUrl(last.url)) {
-    lines.push(`**Last merged upstream** [${mdText(last.title)}](${last.url}) in \`${last.repo}\``);
-  }
-  // Two short lines read as one block; a trailing backslash is a hard line break in GFM.
-  if (lines.length) out.push(lines.join("\\\n"), "");
-
-  if (has("traits")) {
-    out.push(`### Working style`, "", picture(dir, "traits", workingStyleAlt(p)), "");
-  }
-  if (has("rhythm")) {
-    out.push(`### Rhythm`, "", picture(dir, "rhythm", `${p.rhythm.chronotype}. ${p.rhythm.sentence}`), "");
-  }
+  if (has("hero")) out.push(picture(dir, "hero", heroAlt(p, opts.bio ?? null)), "");
+  if (has("traits")) out.push(picture(dir, "traits", workingStyleAlt(p)), "");
+  if (has("rhythm")) out.push(picture(dir, "rhythm", `${p.rhythm.chronotype}. ${p.rhythm.sentence}`), "");
   if (has("projects") && p.landmarks.length) {
-    out.push(`### Projects`, "");
     out.push(
       p.landmarks
         .filter((r) => ghUrl(r.url))
@@ -110,27 +68,23 @@ export function readmeBlock(p: Profile, opts: ReadmeOptions): string {
       .slice(0, 5)
       .map((l) => `${l.name} ${Math.round(l.share * 100)}%`)
       .join(", ");
-    out.push(`### Languages over time`, "", picture(dir, "strata", `Languages by share of code: ${top}.`), "");
+    out.push(picture(dir, "strata", `Languages by share of code: ${top}.`), "");
   }
-  if (has("upstream")) {
-    out.push(`### Upstream`, "", picture(dir, "upstream", upstreamAlt(p)), "");
-    const recent = p.upstream.recentMerged.filter((pr) => ghUrl(pr.url)).slice(0, 5);
-    if (recent.length) {
-      out.push(
-        "Recently merged:",
-        "",
-        ...recent.map((pr) => `- [${mdText(pr.title)}](${pr.url}) in \`${pr.repo}\`, ${fmtDate(pr.mergedAt!)}`),
-        "",
-      );
-    }
-  }
+  if (has("upstream")) out.push(picture(dir, "upstream", upstreamAlt(p)), "");
 
-  out.push(
-    `Drawn by [gitsona](https://github.com/kanywst/gitsona) from public GitHub activity on ${fmtDate(p.generatedAt)}.`,
-    "",
-    END,
-  );
+  out.push(END);
   return out.join("\n");
+}
+
+function heroAlt(p: Profile, bio: string | null): string {
+  const parts = [`${p.displayName} (@${p.login})`, p.headline];
+  if (bio) parts.push(bio.replace(/\s+/g, " ").trim());
+  parts.push(...p.badges.map((b) => `${b.label}: ${b.fact}`));
+  const lately = p.recent.slice(0, 3).map((r) => r.name);
+  if (lately.length) parts.push(`Lately: ${lately.join(", ")}`);
+  const last = p.upstream.recentMerged[0];
+  if (last) parts.push(`Last merged upstream: ${last.title} in ${last.repo}`);
+  return `${parts.join(". ")}.`;
 }
 
 function workingStyleAlt(p: Profile): string {
@@ -144,7 +98,11 @@ function upstreamAlt(p: Profile): string {
     .slice(0, 5)
     .map((x) => `${x.repo} (${x.merged})`)
     .join(", ");
-  return `${p.upstream.merged} pull requests merged in projects owned by others. Most in ${top}.`;
+  const recent = p.upstream.recentMerged
+    .slice(0, 5)
+    .map((pr) => `${pr.title} in ${pr.repo}`)
+    .join("; ");
+  return `${p.upstream.merged} pull requests merged in projects owned by others. Most in ${top}.${recent ? ` Recently merged: ${recent}.` : ""}`;
 }
 
 /**
