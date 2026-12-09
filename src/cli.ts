@@ -56,7 +56,7 @@ Content
       --accent <hex>     Accent colour (default: your top language's colour)
       --no-motion        Skip the contour draw-in animation
       --no-cursor        Leave out the blinking cursor on the last prompt
-      --bio              Repeat your GitHub bio under the hero (the sidebar already shows it)
+      --bio              Draw your GitHub bio in the hero (the sidebar already shows it)
       --private          Count private repositories in language and topic stats
                          (their names are never drawn)
 
@@ -138,6 +138,10 @@ async function main(argv: string[]): Promise<number> {
   };
 
   const sections = parseSections(v.sections);
+  // Lately, the last merge and the bio are rows of the hero; without it they are drawn nowhere.
+  if (!sections.includes("hero")) {
+    log(`  note: without the hero, recent work${v.bio ? ", the bio" : ""} and the last upstream merge are not drawn`);
+  }
   const schedule = (v.schedule ?? "daily") as Schedule;
   if (!SCHEDULES.includes(schedule)) throw new UsageError(`--schedule takes ${SCHEDULES.join(" or ")}.`);
   if (v.accent && !/^#[0-9a-f]{6}$/i.test(v.accent)) throw new UsageError("--accent takes a hex colour like #3fb950.");
@@ -185,7 +189,14 @@ async function main(argv: string[]): Promise<number> {
   const avatars = gh ? await fetchAvatars(gh, profile) : new Map<string, string>();
   const rendered = render(
     profile,
-    { sections, motion: !v["no-motion"], cursor: !v["no-cursor"], accent: v.accent, typeset },
+    {
+      sections,
+      motion: !v["no-motion"],
+      cursor: !v["no-cursor"],
+      accent: v.accent,
+      typeset,
+      bio: v.bio && !v["no-bio"] ? profile.bio : null,
+    },
     avatars,
   );
 

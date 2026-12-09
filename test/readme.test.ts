@@ -21,9 +21,15 @@ describe("readme block", () => {
     expect(block).toContain(`src="./gitsona/hero-light.svg"`);
   });
 
-  test("escapes Markdown in user-supplied text", () => {
-    expect(block).toContain("Builds \\<things\\> with \\*care\\*");
-    expect(block).toContain("Fix \\[edge\\] case in");
+  test("writes no text of its own: everything visible is an image", () => {
+    for (const b of [block, heroOnly, readmeBlock(p, { sections: ["hero"], dir: ".", bio: p.bio })]) {
+      const rest = b
+        .replace(START, "")
+        .replace(END, "")
+        .replace(/<picture>[\s\S]*?<\/picture>/g, "")
+        .replace(/\[\]\(https:\/\/github\.com\/[^)]+\)/g, "");
+      expect(rest.trim()).toBe("");
+    }
   });
 
   test("alt text carries the facts the images show", () => {
@@ -43,23 +49,10 @@ describe("readme block", () => {
     expect(b).toContain("Engine &#91;beta&#93; for policies");
   });
 
-  test("text from GitHub stays inline: newlines collapse, so a bio can't start a heading", () => {
+  test("the bio goes into the hero's alt text on one line", () => {
     const b = readmeBlock(p, { sections: ["hero"], dir: ".", bio: "line one\n\n# Owned\n- item" });
-    expect(b).toContain("line one # Owned - item");
+    expect(b).toMatch(/alt="[^"]*line one # Owned - item/);
     expect(b).not.toMatch(/^# Owned/m);
-  });
-
-  test("a leading block marker in GitHub text is escaped", () => {
-    for (const [bio, out] of [
-      ["# Hi", "\\# Hi"],
-      ["- x", "\\- x"],
-      ["1. x", "1\\. x"],
-      ["> quote", "\\> quote"],
-      ["--- rule", "\\--- rule"],
-      ["~~~ fence", "\\~~~ fence"],
-    ]) {
-      expect(readmeBlock(p, { sections: ["hero"], dir: ".", bio: bio! })).toContain(`\n\n${out}\n\n`);
-    }
   });
 
   test("links that are not on github.com are left out everywhere", () => {
@@ -70,35 +63,23 @@ describe("readme block", () => {
     expect(readmeBlock(q, { sections: [...SECTIONS], dir: "." })).not.toContain("javascript:");
   });
 
-  test("no empty Lately line when none of the recent links survive", () => {
-    const q = analyze(fixture());
-    q.recent = q.recent.map((r) => ({ ...r, url: "javascript:void(0)" }));
-    expect(readmeBlock(q, { sections: ["hero"], dir: "." })).not.toContain("**Lately**");
-  });
-
-  test("only github.com links are written for the last upstream merge", () => {
-    const q = analyze(fixture());
-    q.upstream.recentMerged[0] = { ...q.upstream.recentMerged[0]!, url: "javascript:alert(1)" };
-    expect(readmeBlock(q, { sections: ["hero"], dir: "." })).not.toContain("javascript:");
-  });
-
   test("leaves the bio out unless it is passed, since GitHub's sidebar shows it", () => {
     expect(heroOnly).not.toContain("care");
     expect(heroOnly).not.toContain(p.website ?? "no website in the fixture");
   });
 
-  test("the default hero-only block names recent work and the last upstream merge", () => {
-    expect(heroOnly).toContain("**Lately** [authz-engine](https://github.com/ada/authz-engine)");
-    expect(heroOnly).toContain("**Last merged upstream** [Fix \\[edge\\] case in spire]");
+  test("the hero alt text names recent work and the last upstream merge", () => {
+    expect(heroOnly).toMatch(/alt="[^"]*Lately: authz-engine/);
+    expect(heroOnly).toMatch(/alt="[^"]*Last merged upstream: Fix &#91;edge&#93; case in spire/);
     expect(heroOnly).toMatch(/alt="[^"]*Night owl: \d+% of commits/);
-    expect(heroOnly).not.toContain("###");
-    // The sentence that sums the card up is text under it, readable at any width.
-    expect(heroOnly).toContain(`\n\n${p.summary}\n\n`);
   });
 
-  test("the upstream line is not repeated when the Upstream section is drawn", () => {
-    expect(block).not.toContain("**Last merged upstream**");
-    expect(block).toContain("Recently merged:");
+  test("a bio that ends in a period does not leave a double stop in the alt text", () => {
+    expect(readmeBlock(p, { sections: ["hero"], dir: ".", bio: "I build things." })).not.toContain("..");
+  });
+
+  test("the upstream alt text lists the recently merged pull requests", () => {
+    expect(block).toMatch(/alt="[^"]*Recently merged: /);
   });
 });
 
@@ -156,7 +137,7 @@ describe("cli", () => {
     });
     expect(r.status).toBe(0);
     expect(readdirSync(join(out, "gitsona")).length).toBeGreaterThan(10);
-    expect(readFileSync(join(out, "README.md"), "utf8")).toContain("with \\*care\\*");
+    expect(readFileSync(join(out, "README.md"), "utf8")).toMatch(/alt="[^"]*with \*care\*/);
   });
 
   test("removes images an earlier run drew and this one does not", () => {
