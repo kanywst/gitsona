@@ -253,9 +253,7 @@ describe("text lives in the images", () => {
   const p = analyze(fixture());
   test("the hero draws Lately and the last upstream merge as rows, and the bio only when asked", () => {
     const plain = render(p, { sections: ["hero"], motion: false }, new Map()).files.get("hero-dark.svg")!;
-    const withBio = render(p, { sections: ["hero"], motion: false, bio: p.bio }, new Map()).files.get(
-      "hero-dark.svg",
-    )!;
+    const withBio = render(p, { sections: ["hero"], motion: false, bio: p.bio }, new Map()).files.get("hero-dark.svg")!;
     const h = (s: string) => Number(/viewBox="0 0 \d+ (\d+)"/.exec(s)![1]);
     expect(h(withBio)).toBeGreaterThan(h(plain));
     const q = { ...p, recent: [], upstream: { ...p.upstream, recentMerged: [] } };
