@@ -120,7 +120,7 @@ export function hero(
   const lately = p.recent.slice(0, 3).map((r) => r.name);
   if (lately.length) facts.push(["Lately", lately.join(" · "), 1]);
   const last = p.upstream.recentMerged[0];
-  if (last) facts.push(["Merged", `${last.repo.split("/")[1]} · ${last.title}`, 1]);
+  if (last) facts.push(["Merged", `${last.repo} · ${last.title}`, 2]);
   facts.push(["Since", `${MONTHS[joined.getUTCMonth()]} ${joined.getUTCFullYear()}`, 1]);
   // Values line up one column after the longest key, as fetch tools do.
   const vx = rx + Math.max(...facts.map(([k]) => measure(`${k}:`, "mono", fs))) + measure("00", "mono", fs);

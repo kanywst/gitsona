@@ -84,7 +84,8 @@ function heroAlt(p: Profile, bio: string | null): string {
   if (lately.length) parts.push(`Lately: ${lately.join(", ")}`);
   const last = p.upstream.recentMerged[0];
   if (last) parts.push(`Last merged upstream: ${last.title} in ${last.repo}`);
-  return `${parts.join(". ")}.`;
+  // A bio or title that already ends in a stop would otherwise read "..".
+  return `${parts.map((x) => x.replace(/[.\s]+$/, "")).join(". ")}.`;
 }
 
 function workingStyleAlt(p: Profile): string {

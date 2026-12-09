@@ -74,6 +74,10 @@ describe("readme block", () => {
     expect(heroOnly).toMatch(/alt="[^"]*Night owl: \d+% of commits/);
   });
 
+  test("a bio that ends in a period does not leave a double stop in the alt text", () => {
+    expect(readmeBlock(p, { sections: ["hero"], dir: ".", bio: "I build things." })).not.toContain("..");
+  });
+
   test("the upstream alt text lists the recently merged pull requests", () => {
     expect(block).toMatch(/alt="[^"]*Recently merged: /);
   });

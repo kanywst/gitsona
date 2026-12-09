@@ -138,6 +138,10 @@ async function main(argv: string[]): Promise<number> {
   };
 
   const sections = parseSections(v.sections);
+  // Lately, the last merge and the bio are rows of the hero; without it they are drawn nowhere.
+  if (!sections.includes("hero")) {
+    log(`  note: without the hero, recent work${v.bio ? ", the bio" : ""} and the last upstream merge are not drawn`);
+  }
   const schedule = (v.schedule ?? "daily") as Schedule;
   if (!SCHEDULES.includes(schedule)) throw new UsageError(`--schedule takes ${SCHEDULES.join(" or ")}.`);
   if (v.accent && !/^#[0-9a-f]{6}$/i.test(v.accent)) throw new UsageError("--accent takes a hex colour like #3fb950.");
