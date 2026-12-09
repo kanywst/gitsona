@@ -6,10 +6,10 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/example/hero-dark.svg">
-  <img alt="Example card: a terminal running gitsona kanywst. On the left, the last 12 months of contributions drawn as ASCII terrain; on the right, the name kt and fetch-style rows: Role Security, authorization and identity; Upstream 68 PRs merged in 49 projects; Most days 309 of 365 days active; Night owl 56% of commits 22:00–02:00; Generalist 5 languages cover 80% of the code; Since Dec 2018" src="docs/example/hero-light.svg" width="100%">
+  <img alt="Example card: a terminal running gitsona kanywst. On the left, the last 12 months of contributions drawn as ASCII terrain; on the right, the name kt and fetch-style rows: Role AI agents, security and networking; Upstream 63 PRs merged in 42 projects; Most days 322 of 365 days active; Night owl 58% of commits 22:00–02:00; Generalist 6 languages cover 80% of the code; Lately gitsona, kanywst.github.io, agentroi; Merged awesome-opa, Add zopa to WebAssembly (Wasm); Since Dec 2018" src="docs/example/hero-light.svg" width="100%">
 </picture>
 
-It reads your public activity and draws it as a terminal running `gitsona <you>`: your year as ASCII terrain, and the facts as fetch-style rows that type themselves in. Four of them say what sets you apart, each backed by a number. Under the card go the one-sentence summary, the repos you committed to most in the last 30 days and your last merged upstream PR. That's the whole profile: one screen, so your pins and contribution graph show right below. Nothing is hosted: the images are plain files in your own repo and make no outside requests. The examples here are the author's profile, drawn from live data.
+It reads your public activity and draws it as a terminal running `gitsona <you>`: your year as ASCII terrain, and the facts as fetch-style rows that type themselves in. Four of them say what sets you apart, each backed by a number; below them come the repos you committed to most in the last 30 days and your last merged upstream PR. The README holds nothing but the images: every word is drawn, and the alt text carries it for screen readers. That's the whole profile: one screen, so your pins and contribution graph show right below. Nothing is hosted: the images are plain files in your own repo and make no outside requests. The examples here are the author's profile, drawn from live data.
 
 ## Two steps to your profile
 
@@ -29,7 +29,7 @@ The token comes from `GITSONA_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, or `gh auth to
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/example/upstream-dark.svg">
-  <img alt="Upstream panel: merged pull requests per project, led by dexidp/dex and spiffe/spire" src="docs/example/upstream-light.svg" width="100%">
+  <img alt="Upstream panel: merged pull requests per project, led by dexidp/dex and charm-and-friends/charm-in-the-wild, with the five most recently merged below" src="docs/example/upstream-light.svg" width="100%">
 </picture>
 
 ## Pick a typeface
@@ -52,7 +52,7 @@ The token comes from `GITSONA_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, or `gh auth to
 | `--font <name>` | `pixel`, `geist`, `mono`, `grotesk`, `rounded` or `retro` |
 | `--accent <hex>` | Accent colour. Defaults to your top language's colour |
 | `--private` | Count private repos in language and topic stats. Their names are never drawn |
-| `--bio` | Repeat your GitHub bio under the card. The sidebar already shows it |
+| `--bio` | Draw your GitHub bio as a row of the card. The sidebar already shows it |
 
 `npx gitsona --help` lists the rest. Output goes to `./<you>`, or to `.` inside a `<you>/<you>` checkout; `-o` changes it.
 
