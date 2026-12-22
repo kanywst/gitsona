@@ -80,7 +80,7 @@ function heroAlt(p: Profile, bio: string | null): string {
   const parts = [`${p.displayName} (@${p.login})`, p.headline];
   if (bio) parts.push(bio.replace(/\s+/g, " ").trim());
   parts.push(...p.badges.map((b) => `${b.label}: ${b.fact}`));
-  const lately = p.recent.slice(0, 3).map((r) => r.name);
+  const lately = p.recent.slice(0, 3).map((r) => r.label);
   if (lately.length) parts.push(`Lately: ${lately.join(", ")}`);
   const last = p.upstream.recentMerged[0];
   if (last) parts.push(`Last merged upstream: ${last.title} in ${last.repo}`);

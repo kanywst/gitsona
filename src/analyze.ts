@@ -92,9 +92,17 @@ export interface Profile {
     truncated: boolean;
   };
   landmarks: Repo[];
-  recent: Repo[];
+  recent: RecentWork[];
   totals: { stars: number; repos: number; releases: number; followers: number };
   generatedAt: string;
+}
+
+/** A repository on the Lately line: one of the person's own, or a public one in an organization they belong to. */
+export interface RecentWork {
+  /** The repository name for the person's own, owner/name for an organization's. */
+  label: string;
+  nameWithOwner: string;
+  url: string;
 }
 
 const DAY = 86_400_000;
@@ -152,7 +160,7 @@ export function analyze(raw: RawData, now = new Date(raw.fetchedAt)): Profile {
     rhythm,
     upstream,
     landmarks: pickLandmarks(raw, live, domains, now),
-    recent: recentWork(raw, live, now),
+    recent: recentWork(raw, live, ownOrgs, now),
     totals: {
       stars: repos.reduce((s, r) => s + r.stars, 0),
       repos: repos.length,
@@ -572,26 +580,42 @@ export function buildSummary(
 }
 
 /**
- * What the person has been working on: their own public repositories ranked by the commits they wrote in the
- * last 30 days. A bot pushing a formula to a Homebrew tap moves pushedAt but writes no commit of theirs, so the
- * last push alone would list packaging repos ahead of real work. Raw files from before recentCommits existed
- * still rank on the last push.
+ * What the person has been working on: their own public repositories, and public repositories of the
+ * organizations they belong to, ranked by the commits they wrote in the last 30 days. A bot pushing a formula
+ * to a Homebrew tap moves pushedAt but writes no commit of theirs, so the last push alone would list packaging
+ * repos ahead of real work. Raw files from before recentCommits existed still rank on the last push, and those
+ * from before it carried repository state list only the person's own repositories.
  */
-function recentWork(raw: RawData, live: Repo[], now: Date): Repo[] {
+function recentWork(raw: RawData, live: Repo[], ownOrgs: Set<string>, now: Date): RecentWork[] {
   const pushed = (r: Repo) => (r.pushedAt ? Date.parse(r.pushedAt) : 0);
   const shown = live.filter((r) => !r.isPrivate);
+  const own = (r: Repo): RecentWork => ({ label: r.name, nameWithOwner: r.nameWithOwner, url: r.url });
   if (!raw.recentCommits) {
     return shown
       .filter((r) => r.pushedAt && now.getTime() - pushed(r) < 30 * DAY)
       .sort((a, b) => pushed(b) - pushed(a))
-      .slice(0, 4);
+      .slice(0, 4)
+      .map(own);
   }
-  const commits = new Map(raw.recentCommits.map((c) => [c.repo.toLowerCase(), c.commits]));
-  const own = (r: Repo) => commits.get(r.nameWithOwner.toLowerCase()) ?? 0;
-  return shown
-    .filter((r) => own(r) > 0)
-    .sort((a, b) => own(b) - own(a) || pushed(b) - pushed(a))
-    .slice(0, 4);
+  const mine = new Map(shown.map((r) => [r.nameWithOwner.toLowerCase(), r]));
+  const ranked: { work: RecentWork; commits: number; pushed: number }[] = [];
+  for (const c of raw.recentCommits) {
+    if (c.commits <= 0) continue;
+    const r = mine.get(c.repo.toLowerCase());
+    if (r) {
+      ranked.push({ work: own(r), commits: c.commits, pushed: pushed(r) });
+      continue;
+    }
+    // An organization's repository counts only when the data says it is public, not a fork, not archived.
+    const [owner, name] = c.repo.split("/");
+    if (!owner || !name || !ownOrgs.has(owner.toLowerCase()) || name === ".github") continue;
+    if (c.isPrivate !== false || c.isFork !== false || c.isArchived !== false || !c.url) continue;
+    ranked.push({ work: { label: c.repo, nameWithOwner: c.repo, url: c.url }, commits: c.commits, pushed: 0 });
+  }
+  return ranked
+    .sort((a, b) => b.commits - a.commits || b.pushed - a.pushed)
+    .slice(0, 4)
+    .map((x) => x.work);
 }
 
 /**

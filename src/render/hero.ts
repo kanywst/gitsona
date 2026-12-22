@@ -117,7 +117,7 @@ export function hero(
   const bio = opts.bio?.replace(/\s+/g, " ").trim();
   if (bio) facts.push(["Bio", bio, 2]);
   facts.push(...p.badges.map((b): [string, string, number] => [b.label, b.fact, 2]));
-  const lately = p.recent.slice(0, 3).map((r) => r.name);
+  const lately = p.recent.slice(0, 3).map((r) => r.label);
   if (lately.length) facts.push(["Lately", lately.join(" · "), 1]);
   const last = p.upstream.recentMerged[0];
   if (last) facts.push(["Merged", `${last.repo} · ${last.title}`, 2]);
