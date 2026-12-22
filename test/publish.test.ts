@@ -5,13 +5,14 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ensureCheckout, isEarlierDraw } from "../src/publish.ts";
+import { ensureCheckout, isEarlierDraw, workflow } from "../src/publish.ts";
 import { END, START } from "../src/readme.ts";
 
 const dirs: string[] = [];
@@ -146,5 +147,17 @@ describe("ensureCheckout", () => {
     expect(() => ensureCheckout("someone", dir)).toThrow("is not a git checkout");
     expect(existsSync(join(dir, "notes.txt"))).toBe(true);
     expect(existsSync(join(dir, "README.md"))).toBe(true);
+  });
+});
+
+describe("generated workflow", () => {
+  // Dependabot keeps this repo's own workflows current but cannot see the template inside publish.ts.
+  test("pins the same action commits as this repo's CI", () => {
+    const pins = (text: string) =>
+      new Map([...text.matchAll(/uses: ([\w-]+\/[\w-]+)@([0-9a-f]{40})/g)].map((m) => [m[1], m[2]]));
+    const ci = pins(readFileSync(join(import.meta.dir, "..", ".github", "workflows", "ci.yml"), "utf8"));
+    const generated = pins(workflow());
+    expect(generated.size).toBeGreaterThan(0);
+    for (const [action, sha] of generated) expect([action, sha]).toEqual([action, ci.get(action)]);
   });
 });
