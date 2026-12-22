@@ -1,5 +1,7 @@
 # gitsona
 
+No longer maintained (2026-12-23). The npm package stays up as it is.
+
 [![npm](https://img.shields.io/npm/v/gitsona)](https://www.npmjs.com/package/gitsona) [![CI](https://github.com/kanywst/gitsona/actions/workflows/ci.yml/badge.svg)](https://github.com/kanywst/gitsona/actions/workflows/ci.yml)
 
 **Your GitHub profile README, drawn from what you actually do.**
