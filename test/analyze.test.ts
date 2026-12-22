@@ -72,7 +72,27 @@ describe("analyze", () => {
       { repo: "ada/cli-thing", commits: 9 },
       { repo: "ada/authz-engine", commits: 4 },
     ];
-    expect(analyze(raw).recent.map((r) => r.name)).toEqual(["cli-thing", "authz-engine"]);
+    expect(analyze(raw).recent.map((r) => r.label)).toEqual(["cli-thing", "authz-engine"]);
+  });
+
+  test("lists public work in the person's organizations by owner/name, and nothing else outside their own", () => {
+    const raw = fixture();
+    raw.user.orgs = ["acme"];
+    const pub = { url: "https://github.com/acme/gateway", isPrivate: false, isFork: false, isArchived: false };
+    raw.recentCommits = [
+      { repo: "acme/gateway", commits: 20, ...pub },
+      { repo: "acme/internal", commits: 30, ...pub, isPrivate: true },
+      { repo: "acme/old", commits: 25, ...pub, isArchived: true },
+      { repo: "acme/.github", commits: 15, ...pub },
+      // Someone else's project: upstream work belongs to the Merged row, not to Lately.
+      { repo: "other/upstream", commits: 40, ...pub },
+      // Saved before repository state was collected: unknown visibility stays out.
+      { repo: "acme/unknown", commits: 18 },
+      { repo: "ada/authz-engine", commits: 12 },
+    ];
+    const recent = analyze(raw).recent;
+    expect(recent.map((r) => r.label)).toEqual(["acme/gateway", "authz-engine"]);
+    expect(recent[0]!.url).toBe("https://github.com/acme/gateway");
   });
 
   test("falls back to the last push for raw data saved without recent commits", () => {
@@ -80,7 +100,7 @@ describe("analyze", () => {
     delete raw.recentCommits;
     raw.repos[1] = { ...raw.repos[1]!, pushedAt: "2026-11-10T00:00:00Z" };
     raw.repos[2] = { ...raw.repos[2]!, pushedAt: "2026-09-01T00:00:00Z" };
-    expect(analyze(raw).recent.map((r) => r.name)).toEqual(["oidc-kit", "authz-engine"]);
+    expect(analyze(raw).recent.map((r) => r.label)).toEqual(["oidc-kit", "authz-engine"]);
   });
 });
 

@@ -60,6 +60,16 @@ export interface CommitTime {
   date: string;
 }
 
+export interface RecentCommits {
+  repo: string;
+  commits: number;
+  /** Repository state, so work in an organization's repositories can be shown. Missing before 0.3.1. */
+  url?: string;
+  isPrivate?: boolean;
+  isFork?: boolean;
+  isArchived?: boolean;
+}
+
 export interface RawData {
   fetchedAt: string;
   user: {
@@ -89,7 +99,7 @@ export interface RawData {
    * The user's own commits per repository over the last 30 days. Missing in raw files saved before 0.2.2,
    * where recent work falls back to the last push.
    */
-  recentCommits?: { repo: string; commits: number }[];
+  recentCommits?: RecentCommits[];
 }
 
 const REPO_FIELDS = `
@@ -326,13 +336,13 @@ async function collectRecentCommits(
   gh: GitHub,
   login: string,
   log: (msg: string) => void,
-): Promise<{ repo: string; commits: number }[] | undefined> {
+): Promise<RecentCommits[] | undefined> {
   const from = new Date(Date.now() - 30 * 86_400_000).toISOString();
   type Data = {
     user: {
       contributionsCollection: {
         commitContributionsByRepository: {
-          repository: { nameWithOwner: string };
+          repository: { nameWithOwner: string; url: string; isPrivate: boolean; isFork: boolean; isArchived: boolean };
           contributions: { totalCount: number };
         }[];
       };
@@ -345,7 +355,7 @@ async function collectRecentCommits(
         user(login: $login) {
           contributionsCollection(from: $from) {
             commitContributionsByRepository(maxRepositories: 100) {
-              repository { nameWithOwner }
+              repository { nameWithOwner url isPrivate isFork isArchived }
               contributions { totalCount }
             }
           }
@@ -361,6 +371,10 @@ async function collectRecentCommits(
   return d.user.contributionsCollection.commitContributionsByRepository.map((r) => ({
     repo: r.repository.nameWithOwner,
     commits: r.contributions.totalCount,
+    url: r.repository.url,
+    isPrivate: r.repository.isPrivate,
+    isFork: r.repository.isFork,
+    isArchived: r.repository.isArchived,
   }));
 }
 
